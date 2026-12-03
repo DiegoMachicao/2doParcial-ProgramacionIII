@@ -1,0 +1,244 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "com.example.a2doparcial" {
+
+    package "util" {
+        abstract class Resultado<T>
+        class Exito<T> {
+            + datos: T
+        }
+        class Error {
+            + mensaje: String
+        }
+        Resultado <|-- Exito
+        Resultado <|-- Error
+    }
+
+    package "model (Modelos de Dominio)" {
+        class Producto {
+            + id: Int
+            + titulo: String
+            + descripcion: String
+            + categoria: String
+            + precioUsd: Double
+            + precioEur: Double
+            + precioBob: Double
+            + rating: Double
+            + imagenUrl: String
+        }
+
+        class TasaCambio {
+            + base: String
+            + tasaEur: Double
+            + tasaBob: Double
+            + fecha: String
+        }
+
+        class Post {
+            + id: Int
+            + userId: Int
+            + titulo: String
+            + contenido: String
+        }
+
+        class ProductoConPosts {
+            + producto: Producto
+            + posts: List<Post>
+        }
+
+        ProductoConPosts "1" o-- "1" Producto
+        ProductoConPosts "1" o-- "*" Post
+    }
+
+    package "data.remote (DTOs & APIs Retrofit)" {
+        interface DummyJsonApi {
+            + obtenerProductos(limite: Int, offset: Int): ProductListResponseDto
+            + obtenerProductoPorId(id: Int): ProductDto
+        }
+
+        interface FrankfurterApi {
+            + obtenerTasas(base: String, quotes: String): FrankfurterResponseDto
+        }
+
+        interface JsonPlaceholderApi {
+            + obtenerPosts(limite: Int): List<PostDto>
+        }
+
+        class RetrofitClient <<object>> {
+            + dummyJsonApi: DummyJsonApi
+            + frankfurterApi: FrankfurterApi
+            + jsonPlaceholderApi: JsonPlaceholderApi
+        }
+
+        class ProductListResponseDto {
+            + products: List<ProductDto>
+            + total: Int
+        }
+
+        class ProductDto {
+            + id: Int
+            + title: String
+            + description: String
+            + category: String
+            + price: Double
+            + rating: Double
+            + thumbnail: String
+        }
+
+        class FrankfurterResponseDto {
+            + base: String
+            + date: String
+            + rates: Map<String, Double>
+        }
+
+        class PostDto {
+            + userId: Int
+            + id: Int
+            + title: String
+            + body: String
+        }
+
+        RetrofitClient ..> DummyJsonApi
+        RetrofitClient ..> FrankfurterApi
+        RetrofitClient ..> JsonPlaceholderApi
+        ProductListResponseDto "1" o-- "*" ProductDto
+    }
+
+    package "data.local (Persistencia Room)" {
+        class ProductoCacheEntity <<Entity>> {
+            + id: Int
+            + titulo: String
+            + descripcion: String
+            + categoria: String
+            + precioUsd: Double
+            + rating: Double
+            + imagenUrl: String
+        }
+
+        class TasaCambioEntity <<Entity>> {
+            + base: String
+            + tasaEur: Double
+            + tasaBob: Double
+            + fecha: String
+        }
+
+        interface ProductoCacheDao <<Dao>> {
+            + observarTodos(): Flow<List<ProductoCacheEntity>>
+            + contar(): Int
+            + insertarTodos(productos: List<ProductoCacheEntity>)
+        }
+
+        interface TasaCambioDao <<Dao>> {
+            + observarTasa(base: String): Flow<TasaCambioEntity?>
+            + insertar(tasa: TasaCambioEntity)
+        }
+
+        abstract class ProductoDatabase <<Database>> {
+            + productoCacheDao(): ProductoCacheDao
+            + tasaCambioDao(): TasaCambioDao
+            {static} + obtener(context: Context): ProductoDatabase
+        }
+
+        ProductoDatabase --> ProductoCacheDao
+        ProductoDatabase --> TasaCambioDao
+        ProductoCacheDao ..> ProductoCacheEntity
+        TasaCambioDao ..> TasaCambioEntity
+    }
+
+    package "data (Repositorios)" {
+        interface IProductoMercadoRepository {
+            + observarProductos(): Flow<List<Producto>>
+            + cargarSiguientePagina(): Resultado<Int>
+            + actualizarTasas(): Resultado<TasaCambio>
+        }
+
+        class ProductoMercadoRepository {
+            - dummyJsonApi: DummyJsonApi
+            - frankfurterApi: FrankfurterApi
+            - productoCacheDao: ProductoCacheDao
+            - tasaCambioDao: TasaCambioDao
+            + observarProductos(): Flow<List<Producto>>
+            + cargarSiguientePagina(): Resultado<Int>
+            + actualizarTasas(): Resultado<TasaCambio>
+        }
+
+        interface IProductoPostRepository {
+            + obtenerProductoConPosts(productoId: Int): Resultado<ProductoConPosts>
+        }
+
+        class ProductoPostRepository {
+            - dummyJsonApi: DummyJsonApi
+            - jsonPlaceholderApi: JsonPlaceholderApi
+            + obtenerProductoConPosts(productoId: Int): Resultado<ProductoConPosts>
+        }
+
+        IProductoMercadoRepository <|.. ProductoMercadoRepository
+        IProductoPostRepository <|.. ProductoPostRepository
+
+        ProductoMercadoRepository --> DummyJsonApi
+        ProductoMercadoRepository --> FrankfurterApi
+        ProductoMercadoRepository --> ProductoCacheDao
+        ProductoMercadoRepository --> TasaCambioDao
+
+        ProductoPostRepository --> DummyJsonApi
+        ProductoPostRepository --> JsonPlaceholderApi
+    }
+
+    package "ui (ViewModels & UI States)" {
+        package "ui.mercado" {
+            class ProductoMercadoUiState {
+                + productos: List<Producto>
+                + cargando: Boolean
+                + error: String?
+                + monedaSeleccionada: String
+            }
+
+            class ProductoMercadoViewModel {
+                - mercadoRepo: IProductoMercadoRepository
+                + uiState: StateFlow<ProductoMercadoUiState>
+                + cargarMas()
+                + cambiarMoneda(moneda: String)
+            }
+
+            ProductoMercadoViewModel --> IProductoMercadoRepository
+            ProductoMercadoViewModel --> ProductoMercadoUiState
+        }
+
+        package "ui.post" {
+            class ProductoPostUiState {
+                + productoConPosts: ProductoConPosts?
+                + cargando: Boolean
+                + error: String?
+            }
+
+            class ProductoPostViewModel {
+                - postRepo: IProductoPostRepository
+                + uiState: StateFlow<ProductoPostUiState>
+                + cargarDatos(productoId: Int)
+            }
+
+            ProductoPostViewModel --> IProductoPostRepository
+            ProductoPostViewModel --> ProductoPostUiState
+        }
+    }
+
+    package "ui.views & navigation (Vistas Compose)" {
+        class ProductoMercadoScreen <<Composable>>
+        class ProductoPostScreen <<Composable>>
+        class AppNavigation <<Composable>>
+
+        ProductoMercadoScreen ..> ProductoMercadoViewModel
+        ProductoPostScreen ..> ProductoPostViewModel
+
+        AppNavigation ..> ProductoMercadoScreen
+        AppNavigation ..> ProductoPostScreen
+    }
+
+    class MercadoApplication
+    class MainActivity
+
+    MainActivity ..> AppNavigation
+}
+@enduml
