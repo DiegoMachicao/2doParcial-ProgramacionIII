@@ -17,6 +17,7 @@ import androidx.room.RoomDatabase
 abstract class MercadoDatabase : RoomDatabase() {
 
     abstract fun productoCacheDao(): ProductoCacheDao
+    fun productDao(): ProductDao = productoCacheDao()
     abstract fun tasaCambioDao(): TasaCambioDao
     abstract fun productoFavoritoDao(): ProductoFavoritoDao
 

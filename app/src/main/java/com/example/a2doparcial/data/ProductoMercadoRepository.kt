@@ -44,6 +44,17 @@ class ProductoMercadoRepository(
 
     override suspend fun hayProductosGuardados(): Boolean = productoCacheDao.contar() > 0
 
+    override suspend fun obtenerProductoGuardado(id: Int): ProductoResumen? =
+        productoCacheDao.obtenerPorId(id)?.aResumen()
+
+    override suspend fun guardarProducto(producto: ProductoResumen) {
+        productoCacheDao.guardar(producto.aEntidadCache())
+    }
+
+    override suspend fun eliminarProducto(id: Int) {
+        productoCacheDao.eliminarPorId(id)
+    }
+
     override suspend fun cargarSiguientePagina(limite: Int): Resultado<Int> = ejecutarOperacionRed {
         val offset = productoCacheDao.contar()
         val respuesta = dummyJsonApi.obtenerProductos(limite = limite, offset = offset)
@@ -70,6 +81,7 @@ class ProductoMercadoRepository(
         }
         val tasaEur = tasaEntity?.tasaEur ?: 0.0
         val tasaBob = tasaEntity?.tasaBob ?: 0.0
+        productoCacheDao.guardar(dto.aEntidadCache())
         dto.aDetalle(tasaEur = tasaEur, tasaBob = tasaBob)
     }
 

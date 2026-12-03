@@ -51,6 +51,17 @@ fun ProductDto.aEntidadCache(): ProductoCacheEntity = ProductoCacheEntity(
     imagenUrl = thumbnail ?: images.firstOrNull() ?: ""
 )
 
+// ProductoResumen (Dominio) -> ProductoCacheEntity (Room)
+fun ProductoResumen.aEntidadCache(): ProductoCacheEntity = ProductoCacheEntity(
+    id = id,
+    titulo = titulo,
+    descripcion = descripcion,
+    categoria = categoria,
+    precioUsd = precioUsd,
+    rating = rating,
+    imagenUrl = imagenUrl
+)
+
 // ProductoCacheEntity (Room) -> ProductoResumen (Dominio)
 fun ProductoCacheEntity.aResumen(tasaEur: Double = 0.0, tasaBob: Double = 0.0): ProductoResumen = ProductoResumen(
     id = id,
